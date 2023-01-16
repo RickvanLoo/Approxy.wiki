@@ -170,3 +170,58 @@ func WikiExample() {
 Build and Run:\
 `go build`\
 `./Approxy`
+
+All Generated VHDL files, testdata, logs and reports can be monitored and viewed in the OutputPath, default: `/output`
+
+The exported information in the Run can be viewed in the ReportPath, default: `/report`. For this example, the JSON file is found in `/report/WikiExample.json`
+
+The Run containing a single Report is exported as the following JSON file:
+```json
+{
+    "Name": "WikiExample",
+    "Reports": [
+        {
+            "EntityName": "Rec1122_scaler",
+            "Util": {
+                "TotalLUT": 23000,
+                "LogicLUT": 23000,
+                "LUTRAMs": 0,
+                "SRLs": 0,
+                "FFs": 0,
+                "RAMB36": 0,
+                "RAMB18": 0,
+                "DSP": 0,
+                "CARRY": 0
+            },
+            "Power": {
+                "TotalPower": 0.14,
+                "DynamicPower": 0.018,
+                "StaticPower": 0.121,
+                "ConfidenceLevel": "High"
+            },
+            "Timing": {
+                "EndPoint": "prod[0][3]",
+                "WorstPath": 1.461,
+                "MaxFreq": 684.4626967830252
+            },
+            "Other": [
+                {
+                    "Key": "MAE_Uniform",
+                    "Value": "3.4375E+00"
+                },
+                {
+                    "Key": "MAE_Normal_1000",
+                    "Value": "1.214E+00"
+                },
+                {
+                    "Key": "Overflow",
+                    "Value": "false"
+                }
+            ]
+        }
+    ],
+    "Other": null
+}
+```
+
+Recommended is to use a script, for instance in Python, to parse or plot the data. 
