@@ -109,15 +109,64 @@ Report.AddData("MAE_Uniform", strconv.FormatFloat(Rec1122.MeanAbsoluteError(), '
 Report.AddData("MAE_Normal_1000", strconv.FormatFloat(Rec1122.MeanAbsoluteErrorNormalDist(1000), 'E', -1, 64))
 Report.AddData("Overflow", strconv.FormatBool(Rec1122.Overflow()))
 
-CurrentRun.AddReport(*Report)
+Run.AddReport(*Report)
 ```
 If a Run should be created that will analyze multiple configurations, a for or while loop can be used that iterates over multiple designs. As long as ALL EntityNames are unique, no conflicts should happen.
 To create the possibility to resume a Run without having to analyze multipliers that have already been added to the Run, the following piece of code can be used at the start of a loop. Note that it is currently not possible to resume an Approxy analysis that has not been finished yet. Stopping the execution of Approxy at any point before the Report is added to the Run, makes any generated data invalid.
 ```go
-if CurrentRun.Exists(Mult.EntityName) {
+if Run.Exists(Mult.EntityName) {
     log.Printf(Yellow + "Warning, skipping Run: " + Mult.EntityName + "\n" + Reset)
     continue
 }
 ```
+# Conclusion 
+Lets execute the full example by calling the newly created function in `main()` and show the results.
+```go
+func main() {
+	WikiExample()
+}
+```
+```go
+func WikiExample() {
+	Run := Viv.StartRun(ReportPath, OutputPath, "WikiExample")
+	Run.ClearData()
 
+	Rec1122 := VHDL.NewRecursive4("Rec1122", [4]VHDL.VHDLEntityMultiplier{M1, M1, M2, M2})
+	Rec1122.GenerateTestData(OutputPath)
+	Rec1122.GenerateVHDL(OutputPath)
 
+	verify := Viv.CreateXSIM(OutputPath, "Verify", Rec1122.GenerateVHDLEntityArray())
+	verify.SetTemplateMultiplier()
+	verify.Exec()
+
+	err := Viv.ParseXSIMReport(OutputPath, Rec1122)
+	if err != nil {
+		log.Fatalln(err)
+	}
+
+	Rec1122scaler := VHDL.New2DScaler(Rec1122, 1000)
+	Rec1122scaler.GenerateTestData(OutputPath)
+	Rec1122scaler.GenerateVHDL(OutputPath)
+
+	viv := Viv.CreateVivadoTCL(OutputPath, "main.tcl", Rec1122scaler, VivadoSettings)
+	viv.Exec()
+
+	postanalysis := Viv.CreateXSIM(OutputPath, "postPR", Rec1122scaler.GenerateVHDLEntityArray())
+	postanalysis.SetTemplateScaler(1000) //Set Testbench template to Scaler for N=1000
+	postanalysis.CreateFile(true)        //Create PostPR Testbench
+
+	VHDL.NormalTestData(Rec1122scaler, OutputPath, 1000) //Create i=1000 Normal Test Data for 4-bit
+	postanalysis.Funcsim()
+	viv.PowerPostPlacementGeneration() //Export PostPR data
+
+	Report := Viv.CreateReport(OutputPath, Rec1122scaler)
+	Report.AddData("MAE_Uniform", strconv.FormatFloat(Rec1122.MeanAbsoluteError(), 'E', -1, 64))
+	Report.AddData("MAE_Normal_1000", strconv.FormatFloat(Rec1122.MeanAbsoluteErrorNormalDist(1000), 'E', -1, 64))
+	Report.AddData("Overflow", strconv.FormatBool(Rec1122.Overflow()))
+
+	Run.AddReport(*Report)
+}
+```
+Build and Run:\
+`go build`\
+`./Approxy`
