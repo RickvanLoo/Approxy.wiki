@@ -74,4 +74,50 @@ Rec1122scaler.GenerateTestData(OutputPath)
 Rec1122scaler.GenerateVHDL(OutputPath)
 ```
 
+### Synthesis, Placement and Route
+The Vivado settings used for implementing the designs are global can be viewed and edited in the `init()` function in main.go
+Code documentation explains what each setting does and can be verified with the Vivado commands in the 'vivado.tcl' template.
+The following code, using default Approxy VivadoSettings, will synthesize, place and route `Rec1122scaler` for partname `Xc7z030fbg676-3`. Furthermore, various Vivado Checkpoints are written, 'funcsim' VHDL is written for post-PR analysis and timing and utilization reports are exported.
+
+```go
+viv := Viv.CreateVivadoTCL(OutputPath, "main.tcl", Rec1122scaler, VivadoSettings)
+viv.Exec()
+```
+### Power Analysis
+To be able to properly verify the power consumption of the design, a simulation has to be done using realistic input data, and a SAIF file needs to be exported. 
+This code creates a new XSIM environment for the scaled `Rec1122scaler`:
+```go
+postanalysis := Viv.CreateXSIM(OutputPath, "postPR", Rec1122scaler.GenerateVHDLEntityArray())
+postanalysis.SetTemplateScaler(1000)     //Set Testbench template to Scaler for N=1000
+postanalysis.CreateFile(true)            //Create PostPR Testbench
+```
+Normal Distributed data is produced for 4-bit multipliers, and the XSIM simulation is executed which exports the SAIF file. 
+In function `VHDL.NormalTestData` the distribution can be viewed and modified.
+Afterwards, a function call is made to the `viv` object, which opens the Vivado Checkpoint, loads the SAIF file and export a power report
+```go
+VHDL.NormalTestData(Rec1122scaler, OutputPath, 1000) //Create i=1000 Normal Test Data for 4-bit
+postanalysis.Funcsim()
+viv.PowerPostPlacementGeneration() //Export PostPR data
+```
+
+### Create Report
+The last code creates an individual report for this multiplier configuration that has been verified, implemented and analyzed. 
+Note that this code creates the report for the scaled `Rec1122scaler` but we use information such as the MeanAbsoluteError for Uniform and Normal distribution just by using the functions from the multiplier `Rec1122` itself. The Report is added to the Approxy Run.
+```go
+Report := Viv.CreateReport(OutputPath, Rec1122scaler)
+Report.AddData("MAE_Uniform", strconv.FormatFloat(Rec1122.MeanAbsoluteError(), 'E', -1, 64))
+Report.AddData("MAE_Normal_1000", strconv.FormatFloat(Rec1122.MeanAbsoluteErrorNormalDist(1000), 'E', -1, 64))
+Report.AddData("Overflow", strconv.FormatBool(Rec1122.Overflow()))
+
+CurrentRun.AddReport(*Report)
+```
+If a Run should be created that will analyze multiple configurations, a for or while loop can be used that iterates over multiple designs. As long as ALL EntityNames are unique, no conflicts should happen.
+To create the possibility to resume a Run without having to analyze multipliers that have already been added to the Run, the following piece of code can be used at the start of a loop. Note that it is currently not possible to resume an Approxy analysis that has not been finished yet. Stopping the execution of Approxy at any point before the Report is added to the Run, makes any generated data invalid.
+```go
+if CurrentRun.Exists(Mult.EntityName) {
+    log.Printf(Yellow + "Warning, skipping Run: " + Mult.EntityName + "\n" + Reset)
+    continue
+}
+```
+
 
